@@ -71,11 +71,8 @@ class LockService : Service() {
     private val STAGE_MS = 2L * 60 * 60 * 1000      // 2시간마다 배경 변경
     private val SCRIM = 0x73000000                    // 사진 어둡게 (값이 작을수록 밝아짐)
 
-    // 비상 해제
-    private val EMERGENCY_TAPS = 10                   // 몇 번 터치하면 비상 해제할지
-    private val EMERGENCY_SECONDS = 60                // 비상 해제 유지 시간(초)
-    private var eTaps = 0
-    private var eLast = 0L
+    // 비밀 코드(볼륨 키)로 잠시 해제
+    private val EMERGENCY_SECONDS = 60                // 해제 유지 시간(초)
     private var emergencyView: View? = null
     private var emergencyTv: TextView? = null
     private var emergencyPass = false
@@ -623,17 +620,6 @@ class LockService : Service() {
         showLock(pass, 0L)
     }
 
-    /** 잠금 화면 위에서 빠르게 N번 터치하면 비상 해제 */
-    private fun countEmergencyTap() {
-        val now = SystemClock.uptimeMillis()
-        eTaps = if (now - eLast < 1500) eTaps + 1 else 1
-        eLast = now
-        if (eTaps >= EMERGENCY_TAPS) {
-            eTaps = 0
-            h.post { emergency() }
-        }
-    }
-
     private fun showLock(pass: Boolean, keepStart: Long) {
         val svc = ClickService.instance
         val mgr = if (svc != null) svc.getSystemService(Context.WINDOW_SERVICE) as WindowManager else wm
@@ -698,10 +684,8 @@ class LockService : Service() {
                 .apply { topMargin = dp(110); leftMargin = dp(12); rightMargin = dp(12) })
         }
 
-        if (!pass) bg.setOnTouchListener { _, e ->
-            if (e.action == MotionEvent.ACTION_DOWN) countEmergencyTap()
-            true
-        }
+        // 완전 잠금: 화면 터치는 그냥 막기만 함
+        if (!pass) bg.setOnTouchListener { _, _ -> true }
 
         val bgLp = WindowManager.LayoutParams(
             MATCH, MATCH, type,
@@ -723,12 +707,15 @@ class LockService : Service() {
         lockStage = -1
         h.post(lockTick)
 
+        // 볼륨 키 비밀 코드 감시 시작 (코드가 등록돼 있고 접근성이 켜져 있을 때 작동)
+        SecretKeys.onUnlock = { emergency() }
+        SecretKeys.armed = true
+
         val hint = TextView(this).apply {
             text = "🔒 3번 탭"; textSize = 20f
             setTextColor(Color.WHITE); alpha = 0.35f
             setPadding(dp(16), dp(16), dp(16), dp(16))
             setOnClickListener {
-                countEmergencyTap()
                 val now = SystemClock.uptimeMillis()
                 taps = if (now - lastTap < 2000) taps + 1 else 1
                 lastTap = now
@@ -797,6 +784,8 @@ class LockService : Service() {
     }
 
     private fun removeLockViews() {
+        SecretKeys.armed = false
+        SecretKeys.onUnlock = null
         h.removeCallbacks(lockTick)
         lockImg?.setImageDrawable(null)
         for (v in lockViews) try { lockWm?.removeView(v) } catch (_: Exception) {}
@@ -814,13 +803,13 @@ class LockService : Service() {
         }
     }
 
-    // ---------- 비상 해제 ----------
+    // ---------- 비밀 코드로 잠시 해제 ----------
     private val emergencyTick = object : Runnable {
         override fun run() {
             if (emergencyView == null) return
             if (emergencyLeft <= 0) { endEmergency(true); return }
             emergencyTv?.text =
-                "🔓 비상 해제 중 · ${emergencyLeft}초 뒤 다시 잠깁니다\n전원 메뉴에서 '다시 시작'을 누르세요"
+                "🔓 잠시 해제 중 · ${emergencyLeft}초 뒤 다시 잠깁니다\n전원 메뉴에서 '다시 시작'을 누르세요"
             emergencyLeft--
             h.postDelayed(this, 1000)
         }
