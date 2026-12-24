@@ -547,6 +547,14 @@ class MainActivity : Activity() {
             })
         })
 
+                b.addView(Ui.card(this).apply {
+            addView(featureHeader("🔑", "비상 해제 코드",
+                if (SecretKeys.isSet(context)) "등록됨 · 잠금 중 볼륨 키로 입력하면 60초 동안 풀려요"
+                else "아직 없음 · 등록하면 잠금 중 볼륨 키로 잠시 풀 수 있어요"))
+            addView(Ui.primaryBtn(context, if (SecretKeys.isSet(context)) "코드 다시 등록" else "코드 등록") {
+                this@MainActivity.startActivity(Intent(this@MainActivity, KeyCodeActivity::class.java))
+            })
+        })
         val cnt = KakaoDb.get(this).count()
         b.addView(Ui.card(this).apply {
             addView(featureHeader("💬", "카톡 보관함", "알림으로 받은 메시지를 저장해요 · ${cnt}개 저장됨"))
