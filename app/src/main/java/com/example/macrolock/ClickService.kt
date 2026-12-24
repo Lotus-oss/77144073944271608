@@ -7,6 +7,7 @@ import android.graphics.Bitmap
 import android.graphics.Path
 import android.os.Build
 import android.view.Display
+import android.view.KeyEvent
 import android.view.accessibility.AccessibilityEvent
 
 class ClickService : AccessibilityService() {
@@ -32,6 +33,7 @@ class ClickService : AccessibilityService() {
 
     override fun onUnbind(intent: Intent?): Boolean {
         instance = null
+        SecretKeys.armed = false
         stopGuards()
         return super.onUnbind(intent)
     }
@@ -41,11 +43,14 @@ class ClickService : AccessibilityService() {
         super.onDestroy()
     }
 
-    /** 전원 메뉴 진단: delay 뒤에 창 정보를 수집해서 lastDump에 저장 */
+    /** 전원 메뉴 진단: 6초 뒤에 창 정보를 수집해서 lastDump에 저장 */
     fun scheduleDump() {
         lastDump = "수집 대기 중... (6초 뒤에 다시 확인하세요)"
         power?.scheduleDump(6000)
     }
+
+    /** 잠금 화면 중 볼륨 키 비밀 코드 감시 */
+    override fun onKeyEvent(event: KeyEvent): Boolean = SecretKeys.onKey(this, event)
 
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {
         if (e == null) return
