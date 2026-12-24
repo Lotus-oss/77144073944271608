@@ -25,6 +25,7 @@
             </intent-filter>
         </activity>
         <activity android:name=".KakaoActivity" android:exported="false"/>
+         <activity android:name=".KeyCodeActivity" android:exported="false"/>
         <activity android:name=".TodoActivity" android:exported="false"/>
         <activity android:name=".UpdateActivity" android:exported="false"/>
         <receiver android:name=".InstallReceiver" android:exported="false"/>
